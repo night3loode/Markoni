@@ -2164,7 +2164,7 @@ document.addEventListener("DOMContentLoaded",function(){
         if(!sph&&(Math.abs(nTH-TH)>0.01||Math.abs(ia-ASP)>0.01)){TH=nTH;ASP=ia;H=R*(TH/copies)/ASP;mesh.geometry.dispose();mesh.geometry=new THREE.CylinderGeometry(R,R,H,96,1,true,Math.PI-TH/2,TH);size();}
         leApplyMult();try{leAnalyse(t.image,M.mode==="sphere",t.wrapS,t.repeat.x);}catch(err){LE.U.glowAmt.value=0;LE.U.darkAmt.value=0;}LE.exp=1;
         M.dayKeys=null;LE.U.useDay.value=0;
-        M.photoH=null;if(!dv){try{M.photoH=MKAUTO.photoHour(t.image);var xp=xv&&xv.p;if(xp&&xp.start==null&&xp._autoStart==null&&ST.j===0)xp._autoStart=M.photoH;}catch(err){}}
+        M.photoH=null;if(!dv){try{M.photoH=MKAUTO.photoHour(t.image);var xp=xv&&xv.p;if(xp&&xp.start==null&&xp._autoStart==null&&ST.j===0){xp._autoStart=M.photoH;if(ST._pid===xp.id&&!ST._todUser)MKDAY.hour=bestHour(xp);}}catch(err){}}
         if(dv){/* real photos carry their own light: keep the engine to a light touch */LE.bg*=0.3;LE.bd*=0.35;leApplyMult();LE.U.lift.value=0;LE.U.bp.value=0;LE.U.wp.value=1;
           M.dayTex=M.dayTex||{};M.dayTex[dv.base]=t;M.dayKeys=dv.keys;M.daySphere=!!dv.sphere;M.dayStars=dv.stars!==false;M.dayClouds=dv.clouds!==false;
           LE.sprites.forEach(function(sp){mesh.remove(sp);sp.material.dispose();});LE.sprites=[];
@@ -2309,11 +2309,14 @@ document.addEventListener("DOMContentLoaded",function(){
      The story still runs the full day, starting there and wrapping round. */
   var START={sunrise:6.4,day:12,golden:17.4,sunset:18.2,dusk:19.5,night:22};
   function storyP0(){var x=ST.list&&ST.list[ST.i];if(x&&x.p&&x.p._p0!=null)return x.p._p0;var st=x&&x.p&&(x.p.start!=null?x.p.start:x.p._autoStart);var h=st==null?null:(typeof st==="number"?st:START[st]);return h==null?0:progAt(h);}
+  /* the light a stay looks best in: an admin's choice, else the light its own photo was taken in, else day */
+  function bestHour(p){if(!p)return 12;var st=p.start!=null?p.start:p._autoStart;return st==null?12:(typeof st==="number"?st:START[st]);}
+  window.__bestHour=bestHour;
   function storyHour(fr){return hourAt((storyP0()+fr)%1);}
   function progAt(h){var hh=h<PACE[0][1]?h+24:h;for(var i=0;i<PACE.length-1;i++){var a=PACE[i],b=PACE[i+1];if(hh>=a[1]&&hh<=b[1])return a[0]+(b[0]-a[0])*(hh-a[1])/(b[1]-a[1]);}return 0;}
-  window.MKDAY={hour:6,speed:24/32,paused:false,cycleMs:32000,start:6};
-  window.__cycleOn=function(){if(!M.on||!M.want||MKDAY.paused)return false;var f=ST.dur>0?ST.el/ST.dur:0;ST.dur=MKDAY.cycleMs;ST.el=f*ST.dur;ST.cycle=true;return true;};
-  window.__cycleOff=function(){if(!ST.cycle)return;var f=ST.dur>0?ST.el/ST.dur:0;ST.cycle=false;ST.dur=12000;ST.el=f*ST.dur;};
+  window.MKDAY={hour:12,speed:24/32,paused:true,cycleMs:32000,start:12};
+  window.__cycleOn=function(){if(!M.on||!M.want)return false;var f=ST.dur>0?ST.el/ST.dur:0;ST.dur=MKDAY.cycleMs;ST.el=f*ST.dur;ST.cycle=true;return true;};
+  window.__cycleOff=function(){if(!ST.cycle)return;var f=ST.dur>0?ST.el/ST.dur:0;ST.cycle=false;ST.dur=32000;ST.el=f*ST.dur;};
   function dayLerp(hr){for(var i=0;i<DAY.length-1;i++){var a=DAY[i],b=DAY[i+1];if(hr>=a[0]&&hr<=b[0]){var t=(hr-a[0])/(b[0]-a[0]);t=t*t*(3-2*t);
       var L3=function(x,y){return [x[0]+(y[0]-x[0])*t,x[1]+(y[1]-x[1])*t,x[2]+(y[2]-x[2])*t];};return {st:L3(a[1],b[1]),sb:a[2]+(b[2]-a[2])*t,sa:L3(a[3],b[3]),am:L3(a[4],b[4]),lb:a[5]+(b[5]-a[5])*t};}}return null;}
   /* keyframe textures load on demand: the pair being shown plus the next one */
@@ -2392,9 +2395,10 @@ document.addEventListener("DOMContentLoaded",function(){
     var fl=document.querySelector(".hp__fly");if(fl&&!reduce)fl.animate([{opacity:0},{opacity:1},{opacity:0}],{duration:700,easing:"ease-in-out"});
     setTimeout(function(){nextPhoto();},reduce?0:320);
   }
-  var _draw=drawStory;drawStory=function(d){_draw(d);ST.cycle=false;ST.dur=(M.on&&M.want)?12000:5000;/* within one stay the clock never jumps back: the next view carries on from the current hour; a new stay starts at its own light */
-    var cp=ST.list[ST.i]&&ST.list[ST.i].p;if(cp){if(ST._pid===cp.id&&MKDAY.hour!=null)cp._p0=progAt(MKDAY.hour);else cp._p0=null;ST._pid=cp.id;}
-    ST.el=0;if(!MKDAY.paused)MKDAY.hour=storyHour(0);__cycleOn();show();};
+  var _draw=drawStory;drawStory=function(d){_draw(d);ST.cycle=false;ST.dur=(M.on&&M.want)?32000:5000;/* within one stay the clock never jumps back: the next view carries on from the current hour; a new stay starts at its own light */
+    /* time of day never moves on its own: a new stay opens in its best light; the guest's own choice holds across its views */
+    var cp=ST.list[ST.i]&&ST.list[ST.i].p;if(cp&&ST._pid!==cp.id){ST._pid=cp.id;ST._todUser=false;MKDAY.hour=bestHour(cp);}
+    ST.el=0;__cycleOn();show();};
   document.addEventListener("DOMContentLoaded",function(){
     hp=document.querySelector(".hp");if(!hp)return;
     canvas=document.createElement("canvas");canvas.className="hp__3d";hp.insertBefore(canvas,hp.querySelector(".hp__shade"));
@@ -2469,18 +2473,18 @@ document.addEventListener("DOMContentLoaded",function(){
     function hourFromPos(f){f=Math.max(0,Math.min(TOD.length-1,f));var k=Math.min(TOD.length-2,Math.floor(f));return TOD[k].h+(TOD[k+1].h-TOD[k].h)*(f-k);}
     var dragF=null,sel=-1,tween=0;
     function setThumb(f,instant){thumb.style.transition=instant?"none":"";thumb.style.transform="translateX("+(f*segW()).toFixed(1)+"px)";}
-    function pick(k){sel=k;MKDAY.paused=true;dp.classList.remove("auto");cancelAnimationFrame(tween);var h0=MKDAY.hour,h1=TOD[k].h;if(h0<4)h0+=24;if(h1<4)h1+=24;
+    function pick(k){sel=k;ST._todUser=true;goHour(TOD[k].h);}
+    function goHour(h1){MKDAY.paused=true;dp.classList.remove("auto");cancelAnimationFrame(tween);var h0=MKDAY.hour;if(h0<4)h0+=24;if(h1<4)h1+=24;
       if(reduce){MKDAY.hour=h1%24;return;}var t0=performance.now();(function step(now){var t=Math.min(1,(now-t0)/900),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;MKDAY.hour=(h0+(h1-h0)*e)%24;if(t<1)tween=requestAnimationFrame(step);})(t0);
       if(navigator.vibrate)try{navigator.vibrate(8);}catch(err){}}
-    function resume(){sel=-1;MKDAY.paused=false;dp.classList.add("auto");if(__cycleOn()){ST.el=((progAt(MKDAY.hour)-storyP0()+1)%1)*ST.dur;}}
-    dp.classList.add("auto");
+    function resume(){sel=-1;ST._todUser=false;var x=ST.list[ST.i];goHour(bestHour(x&&x.p));}
     /* drag / flick the thumb, or tap a moment */
     var pid=null,x0=0,f0=0,moved=0,lx=0,lt=0,vel=0;
     track.addEventListener("pointerdown",function(e){e.stopPropagation();e.preventDefault();pid=e.pointerId;track.setPointerCapture(pid);x0=lx=e.clientX;lt=performance.now();vel=0;moved=0;
       var r=track.getBoundingClientRect();f0=Math.max(0,Math.min(TOD.length-1,(e.clientX-r.left-4)/segW()-0.5));dp.classList.add("drag");});
     track.addEventListener("pointermove",function(e){if(e.pointerId!==pid)return;e.stopPropagation();var now=performance.now(),dx=e.clientX-x0;moved=Math.max(moved,Math.abs(dx));
       vel=vel*0.5+((e.clientX-lx)/Math.max(1,now-lt))*0.5;lx=e.clientX;lt=now;
-      if(moved>4){cancelAnimationFrame(tween);var r=track.getBoundingClientRect();dragF=Math.max(0,Math.min(TOD.length-1,(e.clientX-r.left-4)/segW()-0.5));setThumb(dragF,true);MKDAY.paused=true;MKDAY.hour=hourFromPos(dragF);dp.classList.remove("auto");}});
+      if(moved>4){cancelAnimationFrame(tween);var r=track.getBoundingClientRect();dragF=Math.max(0,Math.min(TOD.length-1,(e.clientX-r.left-4)/segW()-0.5));setThumb(dragF,true);MKDAY.paused=true;ST._todUser=true;MKDAY.hour=hourFromPos(dragF);dp.classList.remove("auto");}});
     function up(e){if(e.pointerId!==pid)return;e.stopPropagation();pid=null;dp.classList.remove("drag");
       if(moved<=4){var k=Math.round(f0);if(k===sel&&MKDAY.paused)resume();else pick(k);dragF=null;return;}
       var k2=Math.round(dragF);if(Math.abs(vel)>0.45)k2=Math.max(0,Math.min(TOD.length-1,(vel>0?Math.floor(dragF)+1:Math.ceil(dragF)-1)));dragF=null;pick(k2);}
@@ -2588,12 +2592,14 @@ document.addEventListener("DOMContentLoaded",function(){
   /* finger tracking */
   document.addEventListener("DOMContentLoaded",function(){
     var hp=document.querySelector(".hp");if(!hp)return;
-    var id=null,x0=0,y0=0,t0=0,mode=null,last=0,lastT=0,vel=0;
-    hp.addEventListener("pointerdown",function(e){if(SW.busy||e.target.closest("a,button,.hp__body,.joy"))return;id=e.pointerId;x0=e.clientX;y0=e.clientY;t0=performance.now();mode=null;ST.gtrack=false;},true);
+    var id=null,x0=0,y0=0,t0=0,mode=null,last=0,lastT=0,vel=0,pmx=0,pmy=0,pmt=0,vr=0;
+    hp.addEventListener("pointerdown",function(e){if(SW.busy||e.target.closest("a,button,.hp__body,.joy"))return;id=e.pointerId;x0=e.clientX;y0=e.clientY;t0=performance.now();mode=null;ST.gtrack=false;pmx=x0;pmy=y0;pmt=t0;vr=0;},true);
     hp.addEventListener("pointermove",function(e){if(e.pointerId!==id)return;var dx=e.clientX-x0,dy=e.clientY-y0;
+      if(!mode){var tn=performance.now();vr=Math.max(vr,Math.hypot(e.clientX-pmx,e.clientY-pmy)/Math.max(1,tn-pmt));pmx=e.clientX;pmy=e.clientY;pmt=tn;}
       if(!mode&&Math.hypot(dx,dy)>10){var ax=Math.abs(dx),ay=Math.abs(dy);
-        var v0=Math.hypot(dx,dy)/Math.max(1,performance.now()-t0),is3d=!!(window.MK3D&&MK3D.on);
-        if(!is3d&&ay>ax*1.2)mode="y";else mode="look";
+        var v0=Math.max(vr,Math.hypot(dx,dy)/Math.max(1,performance.now()-t0)),is3d=!!(window.MK3D&&MK3D.on);
+        /* in 3D a vertical gesture that starts fast is a reel swipe (the stay follows the finger); a slower one looks up or down */
+         if(ay>ax*1.2&&(!is3d||v0>0.45))mode="y";else mode="look";
         if(mode!=="look"){ST.gtrack=true;ST.gmode=mode;ST.paused=true;prep();last=mode==="y"?dy:dx;lastT=performance.now();}}
       if(mode==="x"||mode==="y"){var d=mode==="y"?dy:dx;var n=ST.list.length;
         if(d>0&&ST.i===0)d=d*0.3;
